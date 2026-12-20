@@ -1,6 +1,6 @@
 # Trạm gió VUTC · ESP32-S3 N16R8
 
-[Mở trang trạm gió](http://weatherstation.local/) trên cùng mạng Wi-Fi. Lần nạp đầu nhận IP [192.168.1.224](http://192.168.1.224/). IP này do DHCP cấp và có thể thay đổi. Trang được lưu trong firmware, chạy trên ESP32 và không cần có máy tính cắm USB. Web và [API chỉ đọc](http://weatherstation.local/api/wind) chạy HTTP nội bộ, không có mật khẩu truy cập. Không mở cổng ra Internet.
+[Mở trang trạm gió](http://weatherstation.local/) trên cùng mạng Wi-Fi. Địa chỉ IP do DHCP cấp có thể thay đổi khi chuyển khu. Ưu tiên dùng tên `weatherstation.local`. Trang được lưu trong firmware, chạy trên ESP32 và không cần có máy tính cắm USB. Web và [API chỉ đọc](http://weatherstation.local/api/wind) chạy HTTP nội bộ, không có mật khẩu truy cập. Không mở cổng ra Internet.
 
 **Sân thực hành điều khiển phương tiện bay không người lái VUTC**
 
@@ -12,17 +12,19 @@ Nếu chỉ nhận số đo, xem [README](../README.md). Các bước sau dành 
 
 1. Cài PlatformIO Core và Python 3. Các công cụ cấp chứng chỉ đang dùng OpenSSL và Mosquitto từ Homebrew tại `/usr/local` trên Mac Intel. Kiểm tra đường dẫn và giao diện Wi-Fi `en0` nếu đổi máy.
 2. Chạy `cp include/secrets.example.h include/secrets.h` và điền Wi-Fi vào bản sao. Đặt các tên mạng 2,4 GHz trong `WIFI_SSIDS` theo thứ tự muốn thử, dùng chung `WIFI_PASS`. Bo thử từng mạng trong 10 giây, giữ mạng đã kết nối và thử lại mạng đó trước khi chuyển mạng nếu mất kết nối. Dùng `tools/usb_status.py` để xem tên mạng và IP thực tế qua USB.
-3. Chạy `python3 mqtt/provision.py` để tạo `include/mqtt_identity.h`. Máy mới sẽ tạo chứng chỉ riêng. Nếu chuyển broker sang máy này, chạy `python3 mqtt/setup.py` và nạp firmware khớp với broker mới.
-4. Chạy `python3 tools/devsetup.py` một lần để đặt mật khẩu Developer và tạo `include/dev_identity.h` cùng chứng chỉ web. Giữ các tệp nhận dạng trên máy, không đưa vào Git.
+3. Chạy `python3 tools/devsetup.py` một lần để đặt mật khẩu Developer và tạo `include/dev_identity.h` cùng chứng chỉ web `weatherstation-dev.crt`. Giữ các tệp nhận dạng trên máy, không đưa vào Git.
+4. Trên máy chạy broker, chạy `python3 mqtt/setup.py` sau khi có chứng chỉ web. Lệnh tạo `include/mqtt_identity.h`, cài dịch vụ và sao chép chứng chỉ để Mac xác minh trạm. Nếu chỉ cần biên dịch thử trên máy mới, `python3 mqtt/provision.py` tạo bộ nhận dạng riêng. Khi triển khai, phải dùng firmware khớp với broker thực tế.
 5. Biên dịch theo mục Dự án và công cụ bên dưới. Chỉ nạp khi cần thay đổi firmware trên bo.
 
 ## Web và khu vực Developer
 
 Trang chính dùng HTTP. API công khai chỉ trả `ip`, `rssi`, `uptime`, `mqtt` và hai trường `ports[i].value`. Giá trị tốc độ theo 0,1 m/s, hướng theo độ. Trạng thái và khung Modbus chỉ có trên API riêng sau đăng nhập.
 
-Nút **Developer** mở [trang kỹ thuật HTTPS](https://192.168.1.224/dev). Tệp `weatherstation-dev.crt` là chứng chỉ công khai tự ký của trạm. Xác minh đúng chứng chỉ trước khi nhập mật khẩu. Không chia sẻ `include/dev_identity.h` vì tệp này chứa khóa riêng và dữ liệu xác minh mật khẩu. Phiên chỉ ở trong bộ nhớ, hết hạn sau 15 phút hoặc khi bấm **Lock**. Sau 5 lần sai liên tiếp, trạm tạm dừng đăng nhập trong 60 giây. Tệp chứng chỉ có hiệu lực 365 ngày. Khi đổi địa chỉ IP có thể sử dụng `https://weatherstation.local/dev`.
+Nút **Developer** mở [trang kỹ thuật HTTPS](https://weatherstation.local/dev). Tệp `weatherstation-dev.crt` là chứng chỉ công khai tự ký của trạm. Xác minh đúng chứng chỉ trước khi nhập mật khẩu. Không chia sẻ `include/dev_identity.h` vì tệp này chứa khóa riêng và dữ liệu xác minh mật khẩu. Phiên chỉ ở trong bộ nhớ, hết hạn sau 15 phút hoặc khi bấm **Lock**. Sau 5 lần sai liên tiếp, trạm tạm dừng đăng nhập trong 60 giây. Tệp chứng chỉ có hiệu lực 365 ngày.
 
 **Connection history** cho biết số lần mất Wi-Fi và MQTT từ khi khởi động. **Last reason code** là mã ngắt Wi-Fi gần nhất của Espressif. Khi lỗi web xảy ra, so sánh thời gian hoạt động và các bộ đếm với trạng thái từng UART. Trình duyệt báo đang thử lại sau một lần thất bại, sau hai lần liên tục mới báo mất kết nối. Lúc thiếu bản tin, trang bỏ số đo cũ.
+
+Màn hình chính hiển thị riêng trạng thái UART1 và UART2 dựa trên phản hồi hợp lệ gần nhất. Mũi tên chỉ chiều gió thổi tới. Số độ và dòng “Gió từ” chỉ hướng gió đến. Khi tốc độ bằng 0, màn hình ẩn mũi tên và chỉ hiển thị góc cánh đo. Dùng nút **Toàn màn hình** trên TV hoặc PC nếu trình duyệt hỗ trợ.
 
 ## Kiểm tra hai cảm biến
 

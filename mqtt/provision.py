@@ -1,6 +1,6 @@
 """Create private MQTT credentials, locally only, with OpenSSL 3."""
 from pathlib import Path
-import os, re, subprocess
+import os, re, secrets, subprocess
 from ipaddress import IPv4Address
 os.umask(0o077)
 base = Path.home() / "Library/Application Support/VUTC-Weatherstation"
@@ -31,7 +31,15 @@ if not (tls/'ca.key').exists():
     issue('station','vutc-esp32s3','clientAuth')
 ssl('verify','-CAfile','ca.pem','-verify_hostname',broker,'-purpose','sslserver','broker.pem')
 ssl('verify','-CAfile','ca.pem','-purpose','sslclient','station.pem')
+token=tls/'discovery.key'
+if not token.exists():
+    with token.open('x') as f:
+        f.write(secrets.token_hex(24))
+secret=token.read_text().strip()
+if not re.fullmatch('[0-9a-f]{48}',secret):
+    raise ValueError('Invalid broker discovery token')
 with header.open('w') as out:
+    out.write('#define BROKER_DISCOVERY_KEY "'+secret+'"\n')
     out.write('#pragma once\nstatic const char brokerName[]="'+broker+'";\n')
     for field,fn in [('mqttCA','ca.pem'),('mqttCert','station.pem'),('mqttKey','station.key')]:
         out.write('static const char '+field+'[]=R"PEM('+(tls/fn).read_text()+')PEM";\n')

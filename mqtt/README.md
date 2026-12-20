@@ -1,6 +1,6 @@
 # Nhận số đo gió qua MQTT trên Mac
 
-ESP32 gửi trực tiếp qua MQTT với xác thực bằng chứng chỉ hai chiều đến `MacBook-Pro-2019.local:8883`. [Trang web](http://weatherstation.local/) và [API](http://weatherstation.local/api/wind) chạy độc lập. Không cần mở trang hoặc chạy bộ chuyển HTTP để nhận dữ liệu.
+ESP32 gửi trực tiếp qua MQTT với xác thực bằng chứng chỉ hai chiều đến cổng 8883 của máy Mac chạy Mosquitto. [Trang web](http://weatherstation.local/) và [API](http://weatherstation.local/api/wind) chạy độc lập. Không cần mở trang hoặc chạy bộ chuyển HTTP để nhận dữ liệu.
 
 ## Xem số đo
 
@@ -34,7 +34,13 @@ Mosquitto tự chạy khi đăng nhập Mac. Giữ Mac thức và trên cùng m�
 
 Cấu hình và nhật ký nằm trong `~/Library/Application Support/VUTC-Weatherstation/`. Chứng chỉ trạm và broker có hạn 1.095 ngày từ khi tạo. Không chia sẻ thư mục tls, tệp `include/mqtt_identity.h` hoặc firmware. Không chạy lại bộ chuyển cũ trong `legacy/`.
 
-Địa chỉ Mac lúc cài là `192.168.1.168`. Nếu địa chỉ Wi-Fi của Mac thay đổi, chạy lệnh sau từ thư mục Weatherstation để cập nhật địa chỉ lắng nghe và khởi động lại broker. ESP32 tìm Mac theo tên nên không phải nạp lại nếu tên không đổi.
+Cứ 15 giây, `broker.py` kiểm tra IP Wi-Fi của Mac trên `en0`. Nếu IP thay đổi, Mac tìm `weatherstation.local` trong cùng mạng và xác minh trạm qua HTTPS bằng `weatherstation-dev.crt`. Sau khi xác minh, Mosquitto tự khởi động lại với IP mới. Trong lúc chờ, chỉ có cổng nội bộ 1883. Ứng dụng đọc số đo cần tự kết nối lại và đăng ký lại hai chủ đề khi broker khởi động lại.
+
+Ở khu B, ESP32 có thể không tìm thấy tên Mac dù Mac tìm thấy trạm. Dịch vụ trên Mac báo địa chỉ qua HTTPS đến `/broker` trên trạm. Trạm xác thực bằng khóa riêng cho chức năng này, chỉ nhận IP của kết nối trong mạng nội bộ và vẫn kiểm tra chứng chỉ MQTT theo tên máy. Số đo đi trực tiếp qua MQTT. Sau khi khởi động, trạm có thể cần khoảng một phút để nhận IP của broker và kết nối lại.
+
+Nếu cài trạm mới, tạo chứng chỉ web trước khi chạy `python3 mqtt/setup.py`, sau đó biên dịch và nạp bo theo [hướng dẫn cài đặt](../docs/MAINTENANCE.md). Nếu chỉ viết phần mềm nhận dữ liệu, bỏ qua bước này. Tệp `tls/discovery.key` và `include/mqtt_identity.h` chỉ lưu cục bộ. Nếu tạo lại khóa, cần biên dịch và nạp lại firmware.
+
+Nếu Mac không tìm thấy trạm theo tên `.local`, chứng chỉ web đã thay đổi, hoặc cần cài lại dịch vụ trên mạng tin cậy, chạy lệnh sau trong thư mục dự án. Lệnh đặt IP Wi-Fi hiện tại làm địa chỉ ban đầu. Giữ nguyên tên máy để chứng chỉ MQTT khớp với tên trong firmware.
 
 ```sh
 python3 mqtt/setup.py

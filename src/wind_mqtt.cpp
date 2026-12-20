@@ -1,10 +1,42 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include "station_web.h"
+extern "C" {
+#include <mbedtls/constant_time.h>
+}
+#include <lwip/netdb.h>
 #include <mqtt_client.h>
 #include <atomic>
 #include <time.h>
 #include "mqtt_identity.h"
 #include "wind_payload.h"
+
+// Only resolve this broker through its authenticated LAN announcement.
+// ESP-TLS still verifies the original hostname and certificate chain.
+static std::atomic<uint32_t> brokerAddress(0);
+bool announceBroker(const char* auth,uint32_t address){
+    constexpr char expected[]="Bearer " BROKER_DISCOVERY_KEY;
+    if(strlen(auth)!=sizeof(expected)-1 ||
+       mbedtls_ct_memcmp(auth,expected,sizeof(expected)-1)!=0) return false;
+    uint32_t mask=WiFi.subnetMask();
+    if(!mask || !address || ((address^uint32_t(WiFi.localIP()))&mask)) return false;
+    brokerAddress.store(address);
+    return true;
+}
+
+extern "C" int __real_lwip_getaddrinfo(const char*, const char*, const addrinfo*, addrinfo**);
+extern "C" int __wrap_lwip_getaddrinfo(const char* name, const char* service,
+                                      const addrinfo* hints, addrinfo** result){
+    if(name && !strcasecmp(name,brokerName) && WiFi.status()==WL_CONNECTED){
+        uint32_t address=brokerAddress.load();
+        uint32_t mask=WiFi.subnetMask();
+        if(address && mask && !((address^uint32_t(WiFi.localIP()))&mask)){
+            String ip=IPAddress(address).toString();
+            return __real_lwip_getaddrinfo(ip.c_str(),service,hints,result);
+        }
+    }
+    return __real_lwip_getaddrinfo(name,service,hints,result);
+}
 
 namespace {
 constexpr char windTopic[]="vutc/weather/wind";

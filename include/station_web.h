@@ -16,3 +16,4 @@ void updateWeb(const StationStats& stats);
 void startWeb();
 bool mqttConnected();
 unsigned mqttDrops();
+bool announceBroker(const char* auth,uint32_t address);

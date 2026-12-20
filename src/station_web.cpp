@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_https_server.h>
+#include <lwip/sockets.h>
 #include <atomic>
 #include <mbedtls/pkcs5.h>
 extern "C" {
@@ -106,6 +107,25 @@ esp_err_t login(httpd_req_t* req){
     s.until=esp_timer_get_time()+900000000LL;
     return send(req,plain,s.bearer+7);
 }
+// The peer address comes from the TLS connection, never from user input.
+esp_err_t brokerAddressUpdate(httpd_req_t* req){
+    char auth[64]={};
+    sockaddr_storage peer{};
+    socklen_t len=sizeof peer;
+    if(httpd_req_get_hdr_value_str(req,"Authorization",auth,sizeof auth)!=ESP_OK ||
+       getpeername(httpd_req_to_sockfd(req),(sockaddr*)&peer,&len)!=0)
+        return send(req,plain,"Access denied","403 Forbidden");
+    uint32_t address=0;
+    if(peer.ss_family==AF_INET) address=((sockaddr_in*)&peer)->sin_addr.s_addr;
+    else if(peer.ss_family==AF_INET6){
+        const auto& ip=((sockaddr_in6*)&peer)->sin6_addr;
+        const uint8_t v4Prefix[12]={0,0,0,0,0,0,0,0,0,0,255,255};
+        if(memcmp(ip.s6_addr,v4Prefix,12)==0) memcpy(&address,&ip.s6_addr[12],4);
+    }
+    if(!announceBroker(auth,address))
+        return send(req,plain,"Access denied","403 Forbidden");
+    return send(req,plain,mqttConnected()?"connected":"waiting");
+}
 esp_err_t guarded(httpd_req_t* req){
     char auth[40]={};
     if(httpd_req_get_hdr_value_str(req,"Authorization",auth,sizeof auth)==ESP_OK){
@@ -175,6 +195,7 @@ void startWeb(){
         conf.prvtkey_len=sizeof devKey;
         if(httpd_ssl_start(&devServer,&conf)==ESP_OK){
             route(devServer,"/dev",HTTP_GET,[](httpd_req_t* r){return send(r,html,developerPage);});
+            route(devServer,"/broker",HTTP_POST,brokerAddressUpdate);
             route(devServer,"/login",HTTP_POST,login);
             route(devServer,"/api/dev",HTTP_GET,guarded);
             route(devServer,"/logout",HTTP_POST,guarded);
