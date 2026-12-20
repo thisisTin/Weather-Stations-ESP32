@@ -1,0 +1,23 @@
+{
+    "folders": [
+        {
+            "name": "Weatherstation · ESP32-S3",
+            "path": "."
+        }
+    ],
+    "settings": {
+        "files.encoding": "utf8",
+        "files.exclude": {
+            ".pio": true,
+            "**/__pycache__": true,
+            "compile_commands.json": true
+        },
+        "files.associations": {
+            "dashboard.h": "cpp",
+            "modbus.h": "cpp"
+        },
+        "terminal.integrated.env.osx": {
+            "PATH": "${env:HOME}/.platformio/penv/bin:${env:PATH}"
+        }
+    }
+}
