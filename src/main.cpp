@@ -97,8 +97,24 @@ void refreshWeb(){
     updateWeb(snapshot);
 }
 
+// Try one SSID at a time without waiting in the Modbus loop.
+// Existing single-network secrets.h files still work.
+#ifndef WIFI_SSIDS
+#define WIFI_SSIDS WIFI_SSID
+#endif
+constexpr const char* networks[]={WIFI_SSIDS};
+constexpr size_t networkCount=sizeof(networks)/sizeof(networks[0]);
+static_assert(networkCount>0,"Configure at least one Wi-Fi network");
+constexpr uint32_t connectWindowMs=10000;
+size_t networkIndex=0;
 bool online=false;
 uint32_t attempt=0;
+
+void connectNetwork(){
+    attempt=millis();
+    WiFi.begin(networks[networkIndex],WIFI_PASS);
+}
+
 void network(){
     const uint32_t now=millis();
     if(WiFi.status()==WL_CONNECTED){
@@ -107,13 +123,13 @@ void network(){
             if(MDNS.begin(host)) MDNS.addService("http","tcp",80);
             online=true;
         }
-        attempt=now;
-    } else {
-        if(online) { MDNS.end(); online=false; }
-        if(now-attempt>=20000){
-            WiFi.reconnect();
-            attempt=now;
-        }
+    } else if(online){
+        MDNS.end();
+        online=false;
+        connectNetwork(); // Retry the last working network once after a drop.
+    } else if(now-attempt>=connectWindowMs){
+        networkIndex=(networkIndex+1)%networkCount;
+        connectNetwork();
     }
 }
 void setup(){
@@ -126,9 +142,9 @@ void setup(){
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
     WiFi.setHostname(host);
-    WiFi.setAutoReconnect(true);
-    WiFi.begin(WIFI_SSID,WIFI_PASS);
-    attempt=millis();
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+    WiFi.setAutoReconnect(false); // Only network() schedules retries.
+    connectNetwork();
     startWindMqtt();
     vTaskPrioritySet(nullptr,2); // Keep UART timing ahead of HTTPS sign-in.
 }
@@ -147,8 +163,8 @@ void loop(){
     static uint32_t logTime=0;
     if(millis()-logTime>=2500 && Serial){
         logTime=millis();
-        Serial.printf("Weatherstation | WiFi=%d | IP=%s | RSSI=%d | PSRAM=%u | MQTT=%d | up=%lus\n",
-          int(WiFi.status()),WiFi.localIP().toString().c_str(),int(WiFi.RSSI()),
+        Serial.printf("Weatherstation | WiFi=%d | SSID=%s | IP=%s | RSSI=%d | PSRAM=%u | MQTT=%d | up=%lus\n",
+          int(WiFi.status()),WiFi.SSID().c_str(),WiFi.localIP().toString().c_str(),int(WiFi.RSSI()),
           unsigned(ESP.getPsramSize()),int(mqttConnected()),millis()/1000UL);
     }
     delay(1);

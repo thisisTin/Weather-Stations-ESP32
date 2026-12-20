@@ -11,7 +11,7 @@ ESP32 gửi dữ liệu trực tiếp tới Mosquitto qua MQTT có mã hóa. Xem
 Nếu chỉ nhận số đo, xem [README](../README.md). Các bước sau dành cho việc biên dịch firmware trên máy mới.
 
 1. Cài PlatformIO Core và Python 3. Các công cụ cấp chứng chỉ đang dùng OpenSSL và Mosquitto từ Homebrew tại `/usr/local` trên Mac Intel. Kiểm tra đường dẫn và giao diện Wi-Fi `en0` nếu đổi máy.
-2. Chạy `cp include/secrets.example.h include/secrets.h` và điền Wi-Fi vào bản sao.
+2. Chạy `cp include/secrets.example.h include/secrets.h` và điền Wi-Fi vào bản sao. Đặt các tên mạng 2,4 GHz trong `WIFI_SSIDS` theo thứ tự muốn thử, dùng chung `WIFI_PASS`. Bo thử từng mạng trong 10 giây, giữ mạng đã kết nối và thử lại mạng đó trước khi chuyển mạng nếu mất kết nối. Dùng `tools/usb_status.py` để xem tên mạng và IP thực tế qua USB.
 3. Chạy `python3 mqtt/provision.py` để tạo `include/mqtt_identity.h`. Máy mới sẽ tạo chứng chỉ riêng. Nếu chuyển broker sang máy này, chạy `python3 mqtt/setup.py` và nạp firmware khớp với broker mới.
 4. Chạy `python3 tools/devsetup.py` một lần để đặt mật khẩu Developer và tạo `include/dev_identity.h` cùng chứng chỉ web. Giữ các tệp nhận dạng trên máy, không đưa vào Git.
 5. Biên dịch theo mục Dự án và công cụ bên dưới. Chỉ nạp khi cần thay đổi firmware trên bo.

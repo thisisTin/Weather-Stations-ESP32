@@ -9,7 +9,7 @@ def board():
     return ports[0]
 if __name__ == "__main__":
     with serial.Serial(board(),115200,timeout=1) as ser:
-        deadline = time.monotonic()+16
+        deadline = time.monotonic()+36  # Allow a full cycle of three Wi-Fi attempts.
         while time.monotonic()<deadline:
             line = ser.readline().decode('utf-8','replace').strip()
             if line.startswith('Weatherstation'):
